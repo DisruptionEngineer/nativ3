@@ -34,14 +34,14 @@ def test_scan_gates_chain():
 
 
 def test_scan_gates_dual_hub():
-    """Dual hub should be fully isolated."""
+    """Dual hub should be relay-free (syntactic classification)."""
     result = scan_gates([(0,1), (0,2), (0,3), (4,1), (4,2), (4,3)])
     assert result.relay_count == 0
     assert result.is_isolated
     assert result.analysis.qubits[0].node_type.value == "hub"
     assert result.analysis.qubits[4].node_type.value == "hub"
     assert result.analysis.qubits[1].node_type.value == "spoke"
-    print("  ✓ scan_gates: dual-hub detected as fully isolated")
+    print("  ✓ scan_gates: dual-hub has no relay roles")
 
 
 def test_scan_gates_mixed():
@@ -65,13 +65,13 @@ def test_scan_gates_opportunities():
 
 
 def test_scan_gates_konami():
-    """Konami code topology should be fully isolated."""
+    """Konami code topology should have no relay roles."""
     result = scan_gates([
         (0,2), (0,3), (1,2), (1,3), (0,4), (1,5)
     ])
     assert result.relay_count == 0
     assert result.is_isolated
-    print("  ✓ scan_gates: konami code topology is fully isolated")
+    print("  ✓ scan_gates: konami code topology has no relay roles")
 
 
 def test_scan_qasm_basic():
@@ -167,7 +167,8 @@ def test_report_output():
     result = scan_gates([(0,1), (1,2), (2,3)])
     report = result.report()
     assert "RELAY" in report
-    assert "PROPAGATES" in report
+    assert "not a relay" in report
+    assert "relay-free" in report.lower()
     compact = result.report_compact()
     assert "relay" in compact
     print(f"  ✓ Reports generated")

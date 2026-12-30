@@ -1,8 +1,9 @@
 """
 Nativ3 Topology Primitives
 ===========================
-Defines circuit topologies as first-class objects.
-Each topology knows its structure, node types, and fault properties.
+Defines star, chain, and dual-hub wiring patterns as objects and classifies
+their qubits by syntactic CNOT role. This is relay-role analysis, not a
+fault-isolation guarantee; see LIMITATIONS.md in the repository.
 """
 
 from dataclasses import dataclass, field
@@ -33,7 +34,7 @@ class QubitInfo:
     """Classification and properties of a single qubit."""
     index: int
     node_type: NodeType
-    relay_bit: int            # 0 = safe, 1 = propagates errors
+    relay_bit: int            # 1 = CNOT target before a later control
     first_target_time: Optional[int] = None
     first_control_time: Optional[int] = None
     fault_isolated: bool = True
@@ -46,20 +47,21 @@ class TopologyAnalysis:
     gates: List[GateRecord]
     n_qubits: int
     n_relays: int
-    fully_isolated: bool
+    fully_isolated: bool      # legacy name: True iff there are no relay roles
     warnings: List[str] = field(default_factory=list)
 
     def summary(self) -> str:
         lines = [
             f"  Topology: {self.n_qubits} qubits, {len(self.gates)} gates",
             f"  Relays:   {self.n_relays} (relay bit = 1)",
-            f"  Isolated: {'✓ fully fault-isolated' if self.fully_isolated else '✗ has relay nodes'}",
+            f"  Relay-free: {'yes' if self.fully_isolated else 'no'} "
+            f"(syntactic; not a fault-isolation claim)",
             "",
         ]
         for idx in sorted(self.qubits):
             q = self.qubits[idx]
             lines.append(f"    q{idx}: {q.node_type.value:<6s}  r={q.relay_bit}  "
-                         f"{'SAFE' if q.fault_isolated else 'PROPAGATES'}")
+                         f"{'relay' if q.relay_bit else 'not a relay'}")
         if self.warnings:
             lines.append("")
             for w in self.warnings:
@@ -73,7 +75,8 @@ def classify_circuit(gates: List[GateRecord], n_qubits: int) -> TopologyAnalysis
     The relay bit r(q) = 1 iff qubit q appears as a CNOT target at time t
     and later as a CNOT control at time t' > t.
 
-    This is the single binary property that determines fault isolation.
+    This is a syntactic, directed-CNOT classification. It is not a claim
+    about how errors propagate or whether a circuit is fault-tolerant.
     """
     # Track first time each qubit is used as target and control
     first_target = {}   # qubit -> earliest time step as target
@@ -143,8 +146,7 @@ def classify_circuit(gates: List[GateRecord], n_qubits: int) -> TopologyAnalysis
         if info.node_type == NodeType.RELAY:
             warnings.append(
                 f"q{q} is a RELAY (target at t={info.first_target_time}, "
-                f"control at t={info.first_control_time}). "
-                f"Errors on q{q} will propagate to downstream targets."
+                f"control at t={info.first_control_time})."
             )
 
     return TopologyAnalysis(
@@ -160,9 +162,8 @@ def classify_circuit(gates: List[GateRecord], n_qubits: int) -> TopologyAnalysis
 def star(hub: int, spokes: List[int], shift_hub: bool = True) -> 'CircuitPlan':
     """Create a star topology: hub controls all spokes.
 
-    All spokes are Type S (fault-isolated).
-    Hub is Type H (control-only).
-    No relays.
+    All spokes are Type S and the hub is Type H: there are no relay roles
+    under the syntactic definition. This does not imply error protection.
 
     Args:
         hub: Index of the hub qubit.
@@ -176,7 +177,7 @@ def chain(qubits: List[int], shift_first: bool = True) -> 'CircuitPlan':
     """Create a chain topology: q[0] → q[1] → q[2] → ...
 
     All intermediate qubits are Type R (relays).
-    Only q[0] (hub) and q[-1] (final target) are safe.
+    q[0] is the hub and q[-1] is the final target.
 
     Args:
         qubits: Ordered list of qubit indices.
@@ -190,7 +191,7 @@ def dual_hub(hubs: List[int], spokes: List[int],
     """Create a dual-hub topology: multiple hubs, all control-only.
 
     Every qubit is either Type H or Type S. No relays.
-    Total fault isolation across all node pairs.
+    “No relays” is the syntactic statement, not an error-correction guarantee.
 
     Args:
         hubs: Indices of hub qubits (all will be control-only).

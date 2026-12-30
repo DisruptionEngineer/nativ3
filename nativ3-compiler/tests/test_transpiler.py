@@ -1,8 +1,8 @@
 """
 Tests for Nativ3 Qiskit Transpiler Plugin
 ==========================================
-Tests RelayAnalysisPass and RelayEliminationPass as standalone
-passes and within a PassManager pipeline.
+Tests RelayAnalysisPass as a standalone pass and within a PassManager
+pipeline. The former semantics-changing RelayEliminationPass was removed.
 """
 
 import pytest
@@ -61,6 +61,7 @@ class TestRelayAnalysisPass:
         pm.run(star_circuit)
         props = pm.property_set
         assert props['nativ3_isolated'] is True
+        assert props['nativ3_relay_free'] is True
         assert props['nativ3_relays'] == set()
         assert props['nativ3_topology'].n_relays == 0
 
@@ -70,6 +71,7 @@ class TestRelayAnalysisPass:
         pm.run(chain_circuit)
         props = pm.property_set
         assert props['nativ3_isolated'] is False
+        assert props['nativ3_relay_free'] is False
         assert props['nativ3_relays'] == {1, 2}
         assert props['nativ3_topology'].n_relays == 2
 
@@ -105,61 +107,25 @@ class TestRelayAnalysisPass:
         assert pm.property_set['nativ3_relays'] == set()
 
 
-class TestRelayEliminationPass:
-    """Test the transformation pass rewrites chains to stars."""
+def test_relay_elimination_pass_removed():
+    """The unsafe semantics-changing rewrite pass must not be exported."""
+    import nativ3.transpiler as transpiler
+    import nativ3
 
-    def test_chain_rewrite(self, chain_circuit):
-        from nativ3.transpiler import RelayAnalysisPass, RelayEliminationPass
-        pm = PassManager([
-            RelayAnalysisPass(),
-            RelayEliminationPass(max_fidelity_loss=1.0),
-        ])
-        result = pm.run(chain_circuit)
-        # After rewrite, should have fewer relays
-        assert pm.property_set['nativ3_rewrites'] > 0
-
-    def test_star_unchanged(self, star_circuit):
-        from nativ3.transpiler import RelayAnalysisPass, RelayEliminationPass
-        pm = PassManager([
-            RelayAnalysisPass(),
-            RelayEliminationPass(),
-        ])
-        result = pm.run(star_circuit)
-        assert result.count_ops().get('cx', 0) == 3
-        assert pm.property_set['nativ3_isolated'] is True
-
-    def test_auto_analysis(self, chain_circuit):
-        """RelayEliminationPass can run without prior analysis."""
-        from nativ3.transpiler import RelayEliminationPass
-        pm = PassManager([RelayEliminationPass(max_fidelity_loss=1.0)])
-        result = pm.run(chain_circuit)
-        # Should have run analysis internally
-        assert 'nativ3_topology' in pm.property_set
-
-    def test_fidelity_threshold(self, chain_circuit):
-        """With max_fidelity_loss=0.0, no rewrites should happen."""
-        from nativ3.transpiler import RelayAnalysisPass, RelayEliminationPass
-        pm = PassManager([
-            RelayAnalysisPass(),
-            RelayEliminationPass(max_fidelity_loss=0.0),
-        ])
-        result = pm.run(chain_circuit)
-        # No rewrites allowed at zero tolerance
-        assert pm.property_set.get('nativ3_rewrites', 0) == 0
+    assert not hasattr(transpiler, "RelayEliminationPass")
+    assert not hasattr(nativ3, "RelayEliminationPass")
 
 
 class TestPipeline:
-    """Test full transpiler pipeline integration."""
+    """Test analysis-only PassManager use."""
 
     def test_passmanager_pipeline(self, chain_circuit):
-        from nativ3.transpiler import RelayAnalysisPass, RelayEliminationPass
-        pm = PassManager([
-            RelayAnalysisPass(),
-            RelayEliminationPass(max_fidelity_loss=1.0),
-        ])
+        from nativ3.transpiler import RelayAnalysisPass
+        pm = PassManager([RelayAnalysisPass()])
         result = pm.run(chain_circuit)
         assert isinstance(result, QuantumCircuit)
         assert result.num_qubits == 4
+        assert result.count_ops() == chain_circuit.count_ops()
 
     def test_analysis_only_pipeline(self, ghz_circuit):
         from nativ3.transpiler import RelayAnalysisPass

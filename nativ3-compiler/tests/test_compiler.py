@@ -1,8 +1,8 @@
 """
 Nativ3 Compiler Test Suite
 ============================
-Verifies node classification, relay detection, fault isolation,
-and the three theorems computationally.
+Verifies node classification, relay detection, circuit construction,
+and the narrow cos⁴(α) identity computationally.
 """
 
 import numpy as np
@@ -26,7 +26,7 @@ def test_star_classification():
     for s in [1, 2, 3]:
         assert analysis.qubits[s].node_type == NodeType.SPOKE, f"Spoke {s} should be Type S"
     assert analysis.n_relays == 0, "Star should have no relays"
-    assert analysis.fully_isolated, "Star should be fully isolated"
+    assert analysis.fully_isolated, "Star should be relay-free"
     print("  ✓ Star classification correct")
 
 
@@ -40,7 +40,7 @@ def test_chain_classification():
     assert analysis.qubits[2].node_type == NodeType.RELAY, "q2 should be relay"
     assert analysis.qubits[3].node_type == NodeType.SPOKE, "Last should be spoke"
     assert analysis.n_relays == 2, "Chain of 4 should have 2 relays"
-    assert not analysis.fully_isolated, "Chain should NOT be fully isolated"
+    assert not analysis.fully_isolated, "Chain should NOT be relay-free"
     print("  ✓ Chain classification correct")
 
 
@@ -111,7 +111,8 @@ def test_tradeoff_analysis():
 def test_fidelity_formula():
     """Verify F = cos⁴(α) for star vs chain (Theorem 2)."""
     try:
-        from nativ3.compiler import simulate
+        from qiskit import QuantumCircuit
+        from qiskit.quantum_info import Statevector
     except ImportError:
         print("  ⊘ Qiskit not available, skipping fidelity test")
         return
@@ -119,9 +120,6 @@ def test_fidelity_formula():
     for alpha in [0, np.pi/6, np.pi/4, np.pi/3, np.pi/2]:
         # Build circuits with middleman at angle alpha
         # This requires custom construction since star/chain assume |0⟩ init
-        from qiskit import QuantumCircuit
-        from qiskit.quantum_info import Statevector
-
         # Star
         qc_s = QuantumCircuit(3)
         qc_s.ry(2*alpha, 1)  # middleman = cos(α)|0⟩ + sin(α)|1⟩

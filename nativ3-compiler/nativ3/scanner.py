@@ -2,8 +2,8 @@
 Nativ3 Circuit Scanner
 ========================
 Analyzes existing Qiskit circuits and QASM strings for
-relay qubits, fault isolation properties, and optimization
-opportunities.
+target-then-control relay roles. This is a syntactic classification, not a
+fault-isolation guarantee (see LIMITATIONS.md).
 
 This is the core integration point — take any circuit that
 already exists and reveal its topology.
@@ -87,6 +87,11 @@ class ScanResult:
 
     @property
     def is_isolated(self) -> bool:
+        """Legacy name: True iff no relay roles were found.
+
+        The name is retained for compatibility. It is not a claim about
+        error correction or fault tolerance.
+        """
         return self.analysis.fully_isolated
 
     @property
@@ -109,13 +114,13 @@ class ScanResult:
 
         if self.relay_chains:
             lines.append("")
-            lines.append("  ERROR PROPAGATION PATHS:")
+            lines.append("  RELAY CHAINS:")
             for chain in self.relay_chains:
                 lines.append(f"    {chain.description}")
 
         if self.opportunities:
             lines.append("")
-            lines.append("  OPTIMIZATION OPPORTUNITIES:")
+            lines.append("  CANDIDATE REWIRES (change the output circuit; not equivalent):")
             for opp in self.opportunities:
                 lines.append(f"    {opp.description}")
 
@@ -126,14 +131,14 @@ class ScanResult:
     def report_compact(self) -> str:
         """One-line summary for embedding in pipelines."""
         if self.is_isolated:
-            return f"✓ {self.analysis.n_qubits}q, {self.cnot_count} CNOTs, 0 relays — fully fault-isolated"
+            return f"{self.analysis.n_qubits}q, {self.cnot_count} CNOTs, 0 relays (relay-free, syntactic)"
         else:
             return (f"⚠ {self.analysis.n_qubits}q, {self.cnot_count} CNOTs, "
                     f"{self.relay_count} relay(s), {len(self.relay_chains)} chain(s)")
 
 
 def scan_circuit(qc) -> ScanResult:
-    """Scan a Qiskit QuantumCircuit for relay qubits and fault isolation.
+    """Scan a Qiskit QuantumCircuit for syntactic relay roles.
 
     This is the main entry point for analyzing existing circuits.
     """
@@ -360,7 +365,11 @@ def _find_relay_chains(gates: List[GateRecord],
 def _find_opportunities(gates: List[GateRecord],
                         analysis: TopologyAnalysis,
                         n_qubits: int) -> List[OptimizationOpportunity]:
-    """Find places where chain→star rewrites could eliminate relays."""
+    """Find consecutive target-then-control pairs.
+
+    The returned rewrites would change the circuit's output. They are
+    candidates for study, not semantics-preserving optimizations.
+    """
     opportunities = []
 
     # Find consecutive CNOT pairs that form a chain: (a→b), (b→c)
@@ -383,73 +392,15 @@ def _find_opportunities(gates: List[GateRecord],
                     suggested_gates=suggested,
                     fidelity_cost=float(np.cos(np.pi / 4) ** 4),
                     description=(
-                        f"q{g1.control}→q{relay_q}→q{g2.target} is a chain. "
-                        f"Replace with star: q{g1.control}→q{relay_q}, "
-                        f"q{g1.control}→q{g2.target}. "
-                        f"Eliminates relay on q{relay_q}. "
-                        f"Fidelity cost: F=cos⁴(α) at relay load α."
+                        f"q{g1.control}→q{relay_q}→q{g2.target} is a relay chain. "
+                        f"Candidate (NON-EQUIVALENT) rewrite to a star: "
+                        f"q{g1.control}→q{relay_q}, q{g1.control}→q{g2.target}. "
+                        f"This changes the circuit output; it is not an optimization. "
+                        f"Overlap for the special Ry state: F=cos⁴(α)."
                     ),
                 ))
 
     return opportunities
-
-
-def rewrite_relays(qc, aggressive: bool = False):
-    """Return a new circuit with relay-free alternatives where possible.
-
-    If aggressive=True, rewrites ALL chains to stars regardless of
-    fidelity cost. If aggressive=False (default), only rewrites chains
-    where the relay qubit starts in |0⟩ (fidelity cost = 0).
-
-    Returns:
-        (new_circuit, scan_before, scan_after)
-    """
-    if not HAS_QISKIT:
-        raise ImportError("Qiskit required")
-
-    scan_before = scan_circuit(qc)
-
-    if scan_before.is_isolated:
-        return qc, scan_before, scan_before
-
-    # Build new circuit
-    new_qc = QuantumCircuit(qc.num_qubits, qc.num_clbits)
-
-    # Track which qubits have been targeted
-    targeted = set()
-    instructions = list(qc.data)
-
-    for inst in instructions:
-        op = inst.operation
-        qubits = inst.qubits
-
-        if op.name in ('cx', 'cnot', 'CX') and len(qubits) == 2:
-            ctrl_idx = qc.find_bit(qubits[0]).index
-            targ_idx = qc.find_bit(qubits[1]).index
-
-            # Check if this target has been targeted before and will be control later
-            # For now, just copy the gate — full rewriting needs more analysis
-            new_qc.cx(ctrl_idx, targ_idx)
-            targeted.add(targ_idx)
-        elif op.name == 'h':
-            q_idx = qc.find_bit(qubits[0]).index
-            new_qc.h(q_idx)
-        elif op.name == 'x':
-            q_idx = qc.find_bit(qubits[0]).index
-            new_qc.x(q_idx)
-        elif op.name == 'z':
-            q_idx = qc.find_bit(qubits[0]).index
-            new_qc.z(q_idx)
-        elif op.name == 'measure':
-            q_idx = qc.find_bit(qubits[0]).index
-            c_idx = qc.find_bit(inst.clbits[0]).index
-            new_qc.measure(q_idx, c_idx)
-        else:
-            # Copy other gates as-is
-            new_qc.append(inst)
-
-    scan_after = scan_circuit(new_qc)
-    return new_qc, scan_before, scan_after
 
 
 def estimate_relay_loads(gates: List[GateRecord], n_qubits: int,

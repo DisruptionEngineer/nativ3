@@ -106,8 +106,8 @@ function findAlts(gates, analysis, loads) {
       alts.push({
         relay:rq, free,
         desc: free
-          ? `q${rq}: FREE REWRITE (α=${ld?.alpha?.toFixed(3)??0}). Replace q${g1.ctrl}→q${rq}→q${g2.targ} with star from q${g1.ctrl}.`
-          : `q${rq}: cost F=${ld?.fidelity?.toFixed(4)??'?'} (α=${ld?.alpha?.toFixed(3)??'?'}). ${(ld?.fidelity??0)>0.5?"Consider":"Expensive"}: star from q${g1.ctrl}.`
+          ? `q${rq}: candidate rewire (NOT equivalent; α=${ld?.alpha?.toFixed(3)??0}). q${g1.ctrl}→q${rq}→q${g2.targ} would become a star from q${g1.ctrl}.`
+          : `q${rq}: candidate rewire (NOT equivalent). Overlap F=${ld?.fidelity?.toFixed(4)??'?'} (α=${ld?.alpha?.toFixed(3)??'?'}). Star from q${g1.ctrl}.`
       });
     }
   }
@@ -409,7 +409,7 @@ function NRelayCalculator() {
 
           {/* Disorder */}
           <div style={{background:C.sf,borderRadius:10,border:`1px solid ${C.bd}`,padding:16}}>
-            <div style={{fontSize:9,color:C.txm,textTransform:"uppercase",letterSpacing:1.5,marginBottom:10}}>Theorem 12: Disorder</div>
+            <div style={{fontSize:9,color:C.txm,textTransform:"uppercase",letterSpacing:1.5,marginBottom:10}}>Disorder model</div>
             <div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:C.txm}}>
               <span>σ (disorder)</span><span style={{color:C.warn}}>{sigma.toFixed(3)}</span>
             </div>
@@ -425,7 +425,7 @@ function NRelayCalculator() {
         {/* Right: results */}
         <div style={{flex:"1 1 400px",minWidth:320}}>
           <div style={{background:C.sf,borderRadius:10,border:`1px solid ${C.bd}`,padding:16,marginBottom:12}}>
-            <div style={{fontSize:9,color:C.txm,textTransform:"uppercase",letterSpacing:1.5,marginBottom:10}}>Theorem 7: N-Relay Recursion</div>
+            <div style={{fontSize:9,color:C.txm,textTransform:"uppercase",letterSpacing:1.5,marginBottom:10}}>N-relay recursion</div>
             {s("⟨S|C⟩", sc)}
             {s("F = ⟨S|C⟩²", F, F>0.9?C.safe:F>0.2?C.warn:C.danger)}
             <div style={{borderTop:`1px solid ${C.bd}`,margin:"8px 0",paddingTop:8}}>
@@ -439,7 +439,7 @@ function NRelayCalculator() {
 
           {/* Transfer matrix */}
           <div style={{background:C.sf,borderRadius:10,border:`1px solid ${C.bd}`,padding:16,marginBottom:12}}>
-            <div style={{fontSize:9,color:C.txm,textTransform:"uppercase",letterSpacing:1.5,marginBottom:10}}>Theorem 9: Transfer Matrix M(α₁)</div>
+            <div style={{fontSize:9,color:C.txm,textTransform:"uppercase",letterSpacing:1.5,marginBottom:10}}>Transfer matrix M(α₁)</div>
             <div style={{fontFamily:font,fontSize:11,color:C.tx,lineHeight:1.8,padding:"4px 8px",background:"rgba(129,140,248,0.05)",borderRadius:6}}>
               <div>┌ {(Math.cos(a0)**2).toFixed(4)}  {(Math.sin(a0)**2).toFixed(4)} ┐</div>
               <div>└ {(Math.sin(2*a0)/2).toFixed(4)}  {(Math.sin(2*a0)/2).toFixed(4)} ┘</div>
@@ -478,7 +478,7 @@ function NRelayCalculator() {
 
       {/* Formulas reference */}
       <div style={{marginTop:16,padding:16,borderRadius:10,background:"linear-gradient(135deg,rgba(129,140,248,0.06),rgba(16,185,129,0.06))",border:`1px solid ${C.bd}`}}>
-        <div style={{fontSize:11,fontWeight:600,color:C.accent,marginBottom:8}}>SIXTEEN THEOREMS</div>
+        <div style={{fontSize:11,fontWeight:600,color:C.accent,marginBottom:8}}>SELECTED IDENTITIES (current numbering: see paper)</div>
         <div style={{fontSize:11,color:C.txm,lineHeight:2,fontFamily:font}}>
           <div><span style={{color:C.tx}}>T2:</span> F = (cos²α + sin²α·sin2β·cosφ₃)²</div>
           <div><span style={{color:C.tx}}>T7:</span> ⟨S|C⟩ = cos²α₁·⟨S|C⟩(rest) + sin²α₁·B(rest) — recursive</div>
@@ -608,7 +608,7 @@ function GeneralCUCalculator() {
   return (
     <div style={{padding:16,maxWidth:900}}>
       <div style={{fontSize:15,fontWeight:700,color:C.accent,marginBottom:12}}>General C-U Relay Calculator</div>
-      <div style={{fontSize:11,color:C.txm,marginBottom:16}}>Theorem 16: Universal 4×4 Transfer Matrix — works for ANY controlled-unitary gate</div>
+      <div style={{fontSize:11,color:C.txm,marginBottom:16}}>Universal 4×4 transfer matrix — for controlled-unitary gates</div>
 
       <div style={{display:"flex",gap:20,flexWrap:"wrap",marginBottom:16}}>
         <div>
@@ -702,8 +702,8 @@ function GeneralCUCalculator() {
 // ─── Main IDE ─────────────────────────────────────────────────
 
 export default function Nativ3IDE() {
-  const [input, setInput] = useState(PRESETS["Steane Code"]);
-  const [activePreset, setActivePreset] = useState("Steane Code");
+  const [input, setInput] = useState(PRESETS["Star"]);
+  const [activePreset, setActivePreset] = useState("Star");
   const [tab, setTab] = useState("scanner"); // scanner | benchmarks
 
   const parsed = useMemo(()=> input.includes("OPENQASM")||input.includes("qreg") ? parseQASM(input) : parseGateList(input), [input]);
@@ -729,17 +729,17 @@ export default function Nativ3IDE() {
             <span style={{color:C.accent}}>nativ3</span>
             <span style={{color:C.txd,fontWeight:400,fontSize:13,marginLeft:8}}>topology-aware quantum compiler</span>
           </div>
-          <div style={{fontSize:9,color:C.txd,marginTop:2,letterSpacing:1}}>RELAY-BIT FAULT ISOLATION</div>
+          <div style={{fontSize:9,color:C.txd,marginTop:2,letterSpacing:1}}>RELAY-ROLE ANALYSIS · RESEARCH PREVIEW</div>
         </div>
         <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
           {tab === "scanner" && (
             <div style={{padding:"4px 12px",borderRadius:20,fontSize:11,fontWeight:600,background:iso?"rgba(16,185,129,0.12)":"rgba(239,68,68,0.12)",color:iso?C.safe:C.danger,border:`1px solid ${iso?"rgba(16,185,129,0.3)":"rgba(239,68,68,0.3)"}`}}>
-              {iso?"ISOLATED":`${analysis.nRelays} RELAY${analysis.nRelays!==1?"S":""}`}
+              {iso?"0 RELAYS":`${analysis.nRelays} RELAY${analysis.nRelays!==1?"S":""}`}
             </div>
           )}
           <a href="https://pypi.org/project/nativ3/" target="_blank" rel="noopener" style={{fontSize:9,color:C.accent,textDecoration:"none",padding:"3px 8px",border:`1px solid rgba(129,140,248,0.3)`,borderRadius:4,background:"rgba(129,140,248,0.08)"}}>PyPI</a>
           <a href="https://github.com/DisruptionEngineer/nativ3" target="_blank" rel="noopener" style={{fontSize:9,color:C.txm,textDecoration:"none",padding:"3px 8px",border:`1px solid ${C.bd}`,borderRadius:4}}>GitHub</a>
-          <a href="https://doi.org/10.5281/zenodo.19319040" target="_blank" rel="noopener" style={{fontSize:9,color:C.txm,textDecoration:"none",padding:"3px 8px",border:`1px solid ${C.bd}`,borderRadius:4}}>Paper</a>
+          <a href="https://doi.org/10.5281/zenodo.19343091" target="_blank" rel="noopener" style={{fontSize:9,color:C.txm,textDecoration:"none",padding:"3px 8px",border:`1px solid ${C.bd}`,borderRadius:4}}>Paper</a>
         </div>
       </div>
 
@@ -749,7 +749,7 @@ export default function Nativ3IDE() {
           <code style={{fontSize:11,color:C.accent,background:"rgba(129,140,248,0.1)",padding:"3px 10px",borderRadius:4,border:"1px solid rgba(129,140,248,0.2)"}}>pip install nativ3</code>
           <span style={{fontSize:10,color:C.txd}}>|</span>
           <code style={{fontSize:11,color:C.txm,background:C.sf,padding:"3px 10px",borderRadius:4,border:`1px solid ${C.bd}`}}>pip install nativ3[qiskit]</code>
-          <span style={{fontSize:10,color:C.txd}}>← Qiskit transpiler plugin</span>
+          <span style={{fontSize:10,color:C.txd}}>← optional Qiskit integration</span>
         </div>
       </div>
 
@@ -790,12 +790,12 @@ export default function Nativ3IDE() {
               <div style={{fontSize:9,color:C.danger,textTransform:"uppercase",letterSpacing:1.5,marginBottom:4}}>Relays</div>
               {analysis.nodes.filter(n=>n.type==="relay").map(n=>(
                 <div key={n.index} style={{display:"flex",gap:5,padding:"5px 8px",marginBottom:3,background:"rgba(239,68,68,0.08)",borderRadius:5,border:"1px solid rgba(239,68,68,0.2)",fontSize:11,color:C.danger,lineHeight:1.4}}>
-                  <span>q{n.index} {loads[n.index]?`α=${loads[n.index].alpha.toFixed(3)} F=${loads[n.index].fidelity.toFixed(4)}${loads[n.index].free?" FREE":""}`:"RELAY"}</span>
+                  <span>q{n.index} {loads[n.index]?`α=${loads[n.index].alpha.toFixed(3)} F=${loads[n.index].fidelity.toFixed(4)}`:"RELAY"}</span>
                 </div>
               ))}
             </div>}
             {alts.length>0&&<div style={{marginTop:8}}>
-              <div style={{fontSize:9,color:C.safe,textTransform:"uppercase",letterSpacing:1.5,marginBottom:4}}>Fixes</div>
+              <div style={{fontSize:9,color:C.safe,textTransform:"uppercase",letterSpacing:1.5,marginBottom:4}}>Candidate rewires (not equivalent)</div>
               {alts.map((a,i)=>(
                 <div key={i} style={{display:"flex",gap:5,padding:"5px 8px",marginBottom:3,background:a.free?"rgba(16,185,129,0.1)":"rgba(245,158,11,0.08)",borderRadius:5,border:`1px solid ${a.free?"rgba(16,185,129,0.25)":"rgba(245,158,11,0.2)"}`,fontSize:11,color:a.free?C.safe:C.hub,lineHeight:1.4}}>
                   <span>{a.free?"✦":"→"}</span><span>{a.desc}</span>
@@ -822,21 +822,21 @@ export default function Nativ3IDE() {
                     <td style={{padding:"4px 6px",color:n.relay?C.danger:C.safe,fontWeight:700}}>{n.relay}</td>
                     <td style={{padding:"4px 6px",color:C.txm}}>{ld?ld.alpha.toFixed(3):"-"}</td>
                     <td style={{padding:"4px 6px",color:ld?.free?C.safe:n.relay?C.danger:C.txm,fontWeight:n.relay?600:400}}>{ld&&n.relay?(ld.free?"FREE":ld.fidelity.toFixed(4)):"-"}</td>
-                    <td style={{padding:"4px 6px",color:n.isolated?C.safe:C.danger,fontSize:10}}>{n.isolated?"SAFE":"PROPAGATES"}</td>
+                    <td style={{padding:"4px 6px",color:n.isolated?C.safe:C.danger,fontSize:10}}>{n.isolated?"relay-free":"relay role"}</td>
                   </tr>);})}</tbody>
               </table>
             </div>}
             {chains.length>0&&<div style={{background:C.sf,borderRadius:10,border:`1px solid ${C.bd}`,padding:12,marginBottom:10}}>
-              <div style={{fontSize:9,color:C.danger,textTransform:"uppercase",letterSpacing:1.5,marginBottom:4}}>Error Paths</div>
+              <div style={{fontSize:9,color:C.danger,textTransform:"uppercase",letterSpacing:1.5,marginBottom:4}}>Relay chains</div>
               {chains.map((ch,i)=><div key={i} style={{padding:"5px 8px",marginBottom:3,background:"rgba(239,68,68,0.06)",borderRadius:5,fontSize:11}}>
                 <span style={{color:C.danger,fontWeight:600}}>{ch.map(q=>`q${q}`).join(" → ")}</span>
                 <span style={{color:C.txd,marginLeft:6}}>({ch.length-1} hops)</span>
               </div>)}
             </div>}
             <div style={{padding:12,borderRadius:10,background:"linear-gradient(135deg,rgba(129,140,248,0.06),rgba(16,185,129,0.06))",border:`1px solid ${C.bd}`}}>
-              <div style={{fontSize:10,fontWeight:600,color:C.accent,marginBottom:3}}>RELAY-BIT PRINCIPLE</div>
+              <div style={{fontSize:10,fontWeight:600,color:C.accent,marginBottom:3}}>RELAY-ROLE DEFINITION</div>
               <div style={{fontSize:11,color:C.txm,lineHeight:1.5}}>
-                r=1 iff target then control. <span style={{color:C.tx}}>Zero relays = total fault isolation.</span> No error correction needed for this class of errors. Topology provides the protection.
+                r=1 iff a qubit is a CNOT target before it acts as a CNOT control. <span style={{color:C.tx}}>This is a syntactic role, not an error-correction or fault-isolation guarantee.</span> See the repository&apos;s LIMITATIONS.md.
               </div>
             </div>
           </div>
@@ -849,7 +849,7 @@ export default function Nativ3IDE() {
           {/* Summary cards */}
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:20}}>
             {[
-              {label:"Algorithms Scanned",value:BENCHMARKS.length,color:C.accent},
+              {label:"CNOT skeletons scanned",value:BENCHMARKS.length,color:C.accent},
               {label:"Total CNOTs",value:totalCNOTs,color:C.tx},
               {label:"Total Relays Found",value:totalRelays,color:totalRelays>0?C.danger:C.safe},
               {label:"Relay-Free",value:`${relayFreeCount}/${BENCHMARKS.length}`,color:C.safe},
@@ -864,9 +864,9 @@ export default function Nativ3IDE() {
           {/* Chart */}
           <div style={{background:C.sf,borderRadius:10,border:`1px solid ${C.bd}`,padding:16,marginBottom:20}}>
             <div style={{fontSize:9,color:C.txm,textTransform:"uppercase",letterSpacing:1.5,marginBottom:8}}>
-              Relay Analysis Across Quantum Algorithms
+              Relay-role scan of CNOT skeletons (toy circuits, not full algorithms)
               <span style={{float:"right",textTransform:"none",letterSpacing:0}}>
-                <span style={{color:C.safe,marginRight:12}}>■ safe gates</span>
+                <span style={{color:C.safe,marginRight:12}}>■ non-relay qubits</span>
                 <span style={{color:C.danger}}>■ relay gates</span>
               </span>
             </div>
@@ -894,7 +894,7 @@ export default function Nativ3IDE() {
                       background:b.analysis.fullyIsolated?"rgba(16,185,129,0.12)":"rgba(239,68,68,0.12)",
                       color:b.analysis.fullyIsolated?C.safe:C.danger,
                       border:`1px solid ${b.analysis.fullyIsolated?"rgba(16,185,129,0.3)":"rgba(239,68,68,0.3)"}`}}>
-                      {b.analysis.fullyIsolated?"ISOLATED":`${b.analysis.nRelays}R`}
+                      {b.analysis.fullyIsolated?"RELAY-FREE":`${b.analysis.nRelays} RELAYS`}
                     </span>
                   </td>
                   <td style={{padding:"6px 8px",color:C.bda,fontSize:10}}>Scan →</td>
@@ -905,20 +905,19 @@ export default function Nativ3IDE() {
 
           {/* Key insight */}
           <div style={{padding:16,borderRadius:10,background:"linear-gradient(135deg,rgba(129,140,248,0.08),rgba(239,68,68,0.05))",border:`1px solid ${C.bd}`}}>
-            <div style={{fontSize:11,fontWeight:600,color:C.accent,marginBottom:6}}>KEY FINDING</div>
+            <div style={{fontSize:11,fontWeight:600,color:C.accent,marginBottom:6}}>HOW TO READ THIS</div>
             <div style={{fontSize:12,color:C.tx,lineHeight:1.6,marginBottom:8}}>
-              Across {BENCHMARKS.length} standard quantum algorithms, <span style={{color:C.danger,fontWeight:700}}>{totalRelays} relay qubits</span> were identified — each one an uncontrolled error propagation path invisible to standard compilers.
+              Across {BENCHMARKS.length} illustrative CNOT skeletons, <span style={{color:C.danger,fontWeight:700}}>{totalRelays} qubits</span> have a target-then-control relay role. These are not full algorithm implementations, and a relay role is a syntactic property — not a proven error-propagation path.
             </div>
             <div style={{fontSize:11,color:C.txm,lineHeight:1.5}}>
-              Standard GHZ preparation (chain topology) contains {benchmarkResults.find(b=>b.name==="GHZ-5 (chain)")?.analysis.nRelays || 0} relays.
-              The star-topology alternative achieves the same entanglement with zero relays and complete fault isolation.
-              The fidelity cost F=cos⁴(α) is computable before execution.
+              The GHZ chain skeleton contains {benchmarkResults.find(b=>b.name==="GHZ-5 (chain)")?.analysis.nRelays || 0} relay roles; its star skeleton has none.
+              Both prepare the same GHZ state. “Relay-free” is a statement about the scan, not a fault-isolation guarantee.
             </div>
             <div style={{marginTop:10,padding:10,background:"rgba(129,140,248,0.06)",borderRadius:6,border:"1px solid rgba(129,140,248,0.15)"}}>
-              <div style={{fontSize:10,color:C.accent,fontWeight:600,marginBottom:4}}>QISKIT TRANSPILER PLUGIN</div>
+              <div style={{fontSize:10,color:C.accent,fontWeight:600,marginBottom:4}}>QISKIT INTEGRATION</div>
               <div style={{fontSize:11,color:C.txm,lineHeight:1.5}}>
-                Install <code style={{color:C.accent,background:"rgba(129,140,248,0.1)",padding:"1px 5px",borderRadius:3}}>pip install nativ3[qiskit]</code> to automatically scan and optimize circuits during Qiskit transpilation.
-                Two passes integrate into any PassManager: <code style={{color:C.tx}}>RelayAnalysisPass</code> (detect) and <code style={{color:C.tx}}>RelayEliminationPass</code> (fix).
+                Install <code style={{color:C.accent,background:"rgba(129,140,248,0.1)",padding:"1px 5px",borderRadius:3}}>pip install nativ3[qiskit]</code> for optional Qiskit support.
+                <code style={{color:C.tx}}>RelayAnalysisPass</code> is a read-only analysis pass for explicit use in a PassManager. It is not auto-registered. The earlier semantics-changing elimination pass has been removed.
               </div>
             </div>
           </div>
@@ -934,10 +933,10 @@ export default function Nativ3IDE() {
       {/* ─── Footer ─── */}
       <div style={{borderTop:`1px solid ${C.bd}`,padding:"10px 20px",display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8}}>
         <div style={{fontSize:9,color:C.txd}}>
-          Twenty-Four Theorems · Non-transitivity · General fidelity · CZ duality · Fault isolation · Container · Builder memory · N-relay · Transfer matrix · Projector · Disorder decay · CZ polynomial · Universal linearity · General formula · Universal 4×4 transfer matrix
+          Research preview · relay roles are syntactic, not a fault-isolation guarantee · paper v19: 25 theorems, preprint
         </div>
         <div style={{fontSize:9,color:C.txd}}>
-          DOI: 10.5281/zenodo.19319040
+          DOI: 10.5281/zenodo.19343091
         </div>
       </div>
     </div>

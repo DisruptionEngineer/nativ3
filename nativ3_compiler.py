@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Nativ3 Topology-Aware Quantum Compiler
-=======================================
-Uses transfer matrix theory (24 theorems) to compute exact
-topology cost Z for qubit assignment optimization.
+DEPRECATED — early topology-cost compiler sketch.
 
-Replaces SWAP-count heuristics with exact topology cost.
+This file is not part of the nativ3 package and is not tested. It uses a
+random mapping search and an unvalidated transfer-matrix cost. Do not cite
+it for compiler-performance claims. See LIMITATIONS.md and the nativ3
+package instead.
 
 Usage:
     from nativ3_compiler import compile_circuit
@@ -96,5 +96,5 @@ def compile_circuit(circuit, hw_connectivity, calibration, n_samples=10000):
     return best_map, best_Z, best_swaps
 
 if __name__ == "__main__":
-    print("Nativ3 Compiler — 24 theorems, 30,000+ tests, 0 failures")
+    print("Nativ3 Compiler — DEPRECATED sketch (not verified; use the nativ3 package)")
     print("Usage: from nativ3_compiler import compile_circuit")

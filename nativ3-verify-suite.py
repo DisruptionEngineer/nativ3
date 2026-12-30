@@ -59,6 +59,16 @@ def find_projector(U):
         if 0.01<alpha<pi/2-0.01:return alpha
     return None
 
+def random_real_orthogonal():
+    """Sample a real 2x2 orthogonal gate.
+
+    find_projector() is defined using the real parts of U, so real gates are
+    the domain of this check. Complex controlled-unitary gates are not
+    covered by T19/T19b.
+    """
+    Q,R=np.linalg.qr(np.random.randn(2,2))
+    return Q*np.sign(np.diag(R))
+
 GATES={
     "C-X":np.array([[0,1],[1,0]],dtype=complex),
     "C-Z":np.array([[1,0],[0,-1]],dtype=complex),
@@ -163,7 +173,7 @@ print("T19: ρ satisfies characteristic equation of U")
 t19_pass=0;t19_total=0
 np.random.seed(42)
 for _ in range(500):
-    U=np.random.randn(2,2);U_c=U.astype(complex);ap=find_projector(U_c)
+    U=random_real_orthogonal();U_c=U.astype(complex);ap=find_projector(U_c)
     if ap is None:continue
     a,b,c,d=U.ravel();ca,sa=np.cos(ap),np.sin(ap)
     r0=a*ca+b*sa;rho=r0/ca if abs(ca)>0.01 else(c*ca+d*sa)/sa
@@ -179,7 +189,7 @@ print("T19b: U|ψ_relay⟩ = ρ|ψ_relay⟩ at projector")
 t19b_pass=0;t19b_total=0
 np.random.seed(42)
 for _ in range(500):
-    U=np.random.randn(2,2);U_c=U.astype(complex);ap=find_projector(U_c)
+    U=random_real_orthogonal();U_c=U.astype(complex);ap=find_projector(U_c)
     if ap is None:continue
     psi=np.array([np.cos(ap),np.sin(ap)]);Upsi=U@psi
     if abs(psi[0])>1e-10:rho=Upsi[0]/psi[0]

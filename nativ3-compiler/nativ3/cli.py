@@ -7,7 +7,7 @@ Usage:
     nativ3 chain 0,1,2,3             # chain through qubits 0→1→2→3
     nativ3 dual_hub 0,4 1,2,3        # dual hubs, shared spokes
     nativ3 scan circuit.qasm         # scan existing circuit for relays
-    nativ3 tradeoff 0,1,2,3 --alpha 0.5  # chain→star tradeoff analysis
+    nativ3 tradeoff 0,1,2,3 --alpha 0.5  # candidate star comparison (non-equivalent)
 """
 
 import sys
@@ -71,7 +71,7 @@ def cmd_tradeoff(args):
     print(result['star_analysis'].summary())
     print(f"\n  Fidelity cost:     F = {result['fidelity_cost']:.6f}")
     print(f"  Fidelity loss:     {result['fidelity_loss']:.1%}")
-    print(f"  Relays eliminated: {result['relays_eliminated']}")
+    print(f"  Relay roles removed (syntactic): {result['relays_eliminated']}")
     print(f"\n  → {result['recommendation']}")
     print(f"{'═' * 55}")
 
@@ -153,7 +153,7 @@ def main():
         print("  star <hub> <spokes>        Build star topology")
         print("  chain <qubits>             Build chain topology")
         print("  dual_hub <hubs> <spokes>   Build dual-hub topology")
-        print("  tradeoff <qubits> [--alpha val]  Analyze chain→star tradeoff")
+        print("  tradeoff <qubits> [--alpha val]  Compare chain with candidate star (non-equivalent)")
         print("  compare <qubits>           Compare star vs chain states")
         return
 

@@ -1,40 +1,31 @@
 """
-Nativ3: Topology-Aware Quantum Circuit Compiler
+Nativ3 — relay-role analysis for CNOT circuits.
 =================================================
 
-A notation system and compiler for quantum circuits where
-topology is the primitive, not the gate.
+Nativ3 labels qubits by their role in a directed CNOT timeline and studies a
+transfer-matrix model for star-vs-chain control wiring.
+
+The relay bit is a syntactic definition: r(q) = 1 iff q is a CNOT target at
+some time and a CNOT control at a later time. A zero relay count does NOT
+mean that a circuit is protected from errors. See the repository's
+LIMITATIONS.md before using these results.
 
 Usage:
     from nativ3 import star, chain, dual_hub, compile
 
-    # Build a star topology — all spokes fault-isolated
-    plan = star(hub=0, spokes=[1, 2, 3])
-    result = compile(plan)
+    result = compile(star(hub=0, spokes=[1, 2, 3]))
     print(result.report())
 
-    # Build a chain — WARNING: has relay qubits
-    plan = chain([0, 1, 2, 3])
-    result = compile(plan)
-    print(result.report())  # Shows relay warnings
+    result = compile(chain([0, 1, 2, 3]))
+    print(result.report())  # Shows relay-role warnings
 
-    # Build a dual-hub — total fault isolation
-    plan = dual_hub(hubs=[0, 4], spokes=[1, 2, 3])
-    result = compile(plan)
+    result = compile(dual_hub(hubs=[0, 4], spokes=[1, 2, 3]))
     print(result.report())
 
-Three Theorems (DOI: 10.5281/zenodo.19210676):
-    1. Star ≠ chain for non-trivial middleman states
-    2. F(star, chain) = cos⁴(α), independent of opening gate
-    3. Star provides exact fault isolation under any TPCP channel
-
-The Relay-Bit Principle:
-    A qubit propagates errors iff it serves as a CNOT control
-    after serving as a target. This single binary property
-    determines the entire fault structure of a circuit.
+Paper (preprint): https://doi.org/10.5281/zenodo.19343091
 """
 
-__version__ = "0.1.0"
+__version__ = "0.4.0"
 
 from .topology import (
     star,
@@ -68,13 +59,15 @@ __all__ = [
     'star', 'chain', 'dual_hub',
     'compile', 'analyze_tradeoff', 'scan_relays', 'simulate',
     'scan_circuit', 'scan_qasm', 'scan_gates',
+    'scan_with_costs', 'estimate_relay_loads',
     'NodeType', 'CircuitPlan', 'TopologyAnalysis', 'QubitInfo',
     'CompileResult', 'ScanResult', 'classify_circuit',
 ]
 
-# Conditionally export transpiler passes when Qiskit is available
+# Conditionally export the read-only Qiskit analysis pass when Qiskit is
+# installed. It is not a stage plugin and is not auto-registered.
 try:
-    from .transpiler import RelayAnalysisPass, RelayEliminationPass
-    __all__ += ['RelayAnalysisPass', 'RelayEliminationPass']
+    from .transpiler import RelayAnalysisPass
+    __all__ += ['RelayAnalysisPass']
 except ImportError:
     pass

@@ -2,8 +2,9 @@
 Nativ3 Compiler
 ================
 Compiles topology descriptions into Qiskit circuits.
-Provides relay detection, fault isolation analysis,
-and topology tradeoff recommendations.
+Provides syntactic relay-role classification and a star-vs-chain overlap
+calculation for a restricted state family. Rewrites change the circuit output
+and are not equivalent transformations.
 """
 
 from typing import List, Optional, Dict, Tuple, Union
@@ -34,6 +35,7 @@ class CompileResult:
 
     @property
     def is_isolated(self) -> bool:
+        """Legacy name: True iff the analysis found no relay roles."""
         return self.analysis.fully_isolated
 
     @property
@@ -117,7 +119,11 @@ def _build_qiskit(plan: CircuitPlan, measure: bool) -> 'QuantumCircuit':
 
 
 def _suggest_alternatives(plan: CircuitPlan, analysis: TopologyAnalysis) -> List[str]:
-    """Suggest relay-free alternatives for a circuit with relays."""
+    """List alternate wiring patterns that would be relay-free.
+
+    These are not equivalent circuits: changing the CNOT targets changes the
+    output state. They are shown for study, not as optimizations.
+    """
     suggestions = []
 
     if plan.topology_type == 'chain':
@@ -130,15 +136,15 @@ def _suggest_alternatives(plan: CircuitPlan, analysis: TopologyAnalysis) -> List
         fid_cost = np.cos(alpha_default) ** 4
         suggestions.append(
             f"star(hub=q{hub}, spokes={['q'+str(s) for s in spokes]}) → "
-            f"eliminates {analysis.n_relays} relay(s). "
-            f"Fidelity cost at α=π/4: F={fid_cost:.4f}"
+            f"{analysis.n_relays} relay role(s) removed syntactically; "
+            f"this is NOT an equivalent circuit. Overlap at α=π/4: F={fid_cost:.4f}"
         )
 
         # Suggest dual-hub if enough qubits
         if len(qubits) >= 4:
             suggestions.append(
                 f"dual_hub(hubs=[q{hub}, q_new], spokes={['q'+str(s) for s in spokes]}) → "
-                f"total fault isolation with hub redundancy"
+                f"an alternative relay-free wiring pattern (not an equivalent circuit)"
             )
 
     elif plan.topology_type == 'star':
@@ -154,13 +160,17 @@ def _suggest_alternatives(plan: CircuitPlan, analysis: TopologyAnalysis) -> List
 
 def analyze_tradeoff(chain_plan: CircuitPlan,
                      alpha: float = np.pi / 4) -> Dict:
-    """Analyze the fidelity-vs-isolation tradeoff for a chain circuit.
+    """Compare a chain with a candidate star wiring for one state family.
+
+    The state must be the one used for the cos⁴(α) calculation. This is not a
+    semantics-preserving rewrite and the returned overlap is not a general
+    fidelity guarantee.
 
     Returns a dict with:
         - chain_analysis: node classification of the chain
         - star_analysis: node classification of the star alternative
         - fidelity_cost: F = cos⁴(α)
-        - relay_count: number of relays eliminated
+        - relay_count: number of syntactic relay roles removed
         - recommendation: human-readable recommendation
     """
     chain_analysis = chain_plan.analyze()
@@ -175,11 +185,14 @@ def analyze_tradeoff(chain_plan: CircuitPlan,
     n_relays = chain_analysis.n_relays
 
     if fid > 0.9:
-        rec = f"RECOMMEND STAR: low fidelity cost ({1-fid:.1%}), eliminates {n_relays} relay(s)"
+        rec = (f"CANDIDATE STAR (NON-EQUIVALENT): overlap {fid:.1%}; "
+               f"{n_relays} relay role(s) removed syntactically")
     elif fid > 0.5:
-        rec = f"CONSIDER STAR: moderate fidelity cost ({1-fid:.1%}), eliminates {n_relays} relay(s)"
+        rec = (f"CANDIDATE STAR (NON-EQUIVALENT): overlap {fid:.1%}; "
+               f"{n_relays} relay role(s) removed syntactically")
     else:
-        rec = f"KEEP CHAIN: high fidelity cost ({1-fid:.1%}), but chain has {n_relays} relay(s)"
+        rec = (f"KEEP CHAIN: candidate star overlap only {fid:.1%}; "
+               f"chain has {n_relays} relay role(s)")
 
     return {
         'chain_analysis': chain_analysis,
@@ -195,8 +208,8 @@ def analyze_tradeoff(chain_plan: CircuitPlan,
 def scan_relays(gates: List[GateRecord], n_qubits: int) -> TopologyAnalysis:
     """Scan an arbitrary gate sequence for relay qubits.
 
-    This is the compiler's core optimization pass:
-    given any circuit, find the qubits that propagate errors.
+    Finds qubits that are CNOT targets before a later CNOT control. This is a
+    syntactic role, not a claim about error propagation.
     """
     return classify_circuit(gates, n_qubits)
 

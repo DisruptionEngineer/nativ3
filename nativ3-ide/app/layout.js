@@ -1,8 +1,8 @@
 import { Analytics } from "@vercel/analytics/react";
 
 export const metadata = {
-  title: "Nativ3 — Topology-Aware Quantum Circuit IDE",
-  description: "Design quantum circuits by topology. Classify nodes. Detect relays. Guarantee fault isolation.",
+  title: "Nativ3 — relay-role analysis for CNOT circuits",
+  description: "Research preview: classify CNOT relay roles and explore the star-vs-chain transfer-matrix model. Relay-free is syntactic, not a fault-isolation guarantee.",
 };
 
 export default function RootLayout({ children }) {
