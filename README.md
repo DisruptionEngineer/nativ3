@@ -80,6 +80,12 @@ that are **not** verified here are recorded in [VERIFICATION.md](VERIFICATION.md
   figure, its “35% improvement over SWAP-count” benchmark, or raw hardware
   counts. These are discussed in [VERIFICATION.md](VERIFICATION.md).
 
+## CI
+
+Run `bash scripts/check.sh` to run the same checks locally. A GitHub Actions
+workflow template is in `ci/github-actions.yml`; copy it to
+`.github/workflows/ci.yml` to enable it on pushes and pull requests.
+
 ## Repository layout
 
 ```text

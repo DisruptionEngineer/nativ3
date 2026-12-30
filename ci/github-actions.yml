@@ -1,0 +1,71 @@
+# Copy this file to .github/workflows/ci.yml to enable it.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package with Qiskit test dependencies
+        run: python -m pip install -e "./nativ3-compiler[dev]"
+      - name: Run unit tests
+        run: python -m pytest nativ3-compiler/tests -q
+      - name: Run transfer-matrix verification suite
+        run: python nativ3-verify-suite.py
+      - name: Check deposited hardware summary arithmetic
+        run: python hardware/check_summary.py
+
+  core-python39:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+      - name: Install core package without Qiskit
+        run: python -m pip install numpy pytest ./nativ3-compiler
+      - name: Run tests without the Qiskit-dependent tests
+        run: python -m pytest nativ3-compiler/tests -q
+
+  wheel-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install build
+          python -m build nativ3-compiler
+      - name: Install wheel in a clean venv and smoke test
+        run: |
+          python -m venv /tmp/nativ3-smoke
+          /tmp/nativ3-smoke/bin/pip install nativ3-compiler/dist/*.whl
+          /tmp/nativ3-smoke/bin/python - <<'PY'
+          import nativ3
+          import nativ3.scanner
+          import nativ3.topology
+          import nativ3.compiler
+          import nativ3.cli
+          from nativ3 import scan_gates, star, compile
+
+          assert nativ3.__version__ == "0.4.0"
+          print(scan_gates([(0, 1), (1, 2)]).report_compact())
+          print(compile(star(0, [1, 2])).report()[:80])
+          print("wheel smoke: ok")
+          PY
